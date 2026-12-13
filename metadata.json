@@ -1,0 +1,5 @@
+{
+  "name": "Reddit to Markdown",
+  "description": "High-performance static web utility that converts Reddit threads and JSON exports into clean, LLM-ready Markdown, optimized for zero-backend deployment on GitHub Pages.",
+  "requestFramePermissions": []
+}

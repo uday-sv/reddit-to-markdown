@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting — Reddit to Markdown</title>
+    <script>
+      // Preserve hash/query parameters and redirect cleanly to the static root on GitHub Pages.
+      (function () {
+        var base = window.location.pathname.replace(/\/[^/]*$/, '/');
+        window.location.replace(base + window.location.search + window.location.hash);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to Reddit to Markdown…</p>
+  </body>
+</html>
