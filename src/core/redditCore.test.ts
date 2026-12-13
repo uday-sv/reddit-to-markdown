@@ -192,23 +192,31 @@ test('buildAiSummaryPrompt appends summary instruction below Reddit Markdown and
     'https://rxddit.com/r/LLMDevs/s/WobfxFyKGL'
   );
 
-  const prompt = buildAiSummaryPrompt('# Test Post\n\nBody content here.');
+  const sampleMd = '# Test Post\n\nBody content here.';
+  const prompt = buildAiSummaryPrompt(sampleMd);
   assert.match(prompt, /^# Test Post/);
-  assert.match(prompt, /Prompt:\nSummarize the Reddit post/);
+  assert.match(prompt, /Summarize the above Reddit post/);
 
-  const chatgpt = buildAiProviderTarget('chatgpt', prompt);
+  const chatgpt = buildAiProviderTarget('chatgpt', sampleMd);
   assert.equal(chatgpt.prefilledInUrl, true);
+  assert.equal(chatgpt.wasTruncated, false);
   assert.ok(chatgpt.href.startsWith('https://chatgpt.com/?q='));
+  assert.match(decodeURIComponent(chatgpt.href), /# Test Post/);
+  assert.match(decodeURIComponent(chatgpt.href), /Summarize the above Reddit post/);
 
-  const claude = buildAiProviderTarget('claude', prompt);
+  const claude = buildAiProviderTarget('claude', sampleMd);
   assert.equal(claude.prefilledInUrl, true);
   assert.ok(claude.href.startsWith('https://claude.ai/new?q='));
 
-  const gemini = buildAiProviderTarget('gemini', prompt);
+  const gemini = buildAiProviderTarget('gemini', sampleMd);
   assert.equal(gemini.href, 'https://gemini.google.com/app');
 
-  // Long threads safely fall back to base URL without exceeding mobile URL limits
-  const longPrompt = buildAiSummaryPrompt('x'.repeat(5000));
-  assert.equal(buildAiProviderTarget('chatgpt', longPrompt).href, 'https://chatgpt.com/');
-  assert.equal(buildAiProviderTarget('claude', longPrompt).href, 'https://claude.ai/new');
+  // Very long threads still pre-fill ChatGPT/Claude cleanly within safe URL limits
+  const longMd = `# Long Thread\n\n${'word '.repeat(4000)}`;
+  const longChatGpt = buildAiProviderTarget('chatgpt', longMd);
+  assert.equal(longChatGpt.prefilledInUrl, true);
+  assert.equal(longChatGpt.wasTruncated, true);
+  assert.ok(longChatGpt.href.startsWith('https://chatgpt.com/?q='));
+  assert.ok(longChatGpt.href.length <= 12_100);
+  assert.match(decodeURIComponent(longChatGpt.href), /Summarize the above Reddit post/);
 });

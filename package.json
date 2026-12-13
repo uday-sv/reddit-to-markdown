@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && NODE_ENV=production vite build",
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "lint": "eslint .",
-    "test": "tsx --test src/core/redditCore.test.ts"
+    "test": "npx --yes tsx --test src/core/redditCore.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

@@ -12,11 +12,11 @@ export type ThemeMode = 'light' | 'dark';
 export function loadTheme(): ThemeMode {
   try {
     const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === 'dark' || saved === 'light') return saved;
+    if (saved === 'light' || saved === 'dark') return saved;
   } catch {
     // Ignore storage quota / private browsing errors
   }
-  return 'light';
+  return 'dark';
 }
 
 export function saveTheme(theme: ThemeMode): void {

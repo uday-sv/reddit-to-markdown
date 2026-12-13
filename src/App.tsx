@@ -215,6 +215,8 @@ export function App() {
         onDownloadMarkdown={handleDownloadMarkdown}
         canDownload={Boolean(conversionResult)}
         historyCount={history.length}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
       />
 
       <main className="flex-1">
@@ -246,8 +248,6 @@ export function App() {
                   thread={thread}
                   result={conversionResult}
                   isLoading={isLoading}
-                  theme={theme}
-                  onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
                   onDownloadMarkdown={handleDownloadMarkdown}
                   onDownloadJson={handleDownloadJson}
                   onOpenMobileOptions={() => setMobileOptionsOpen(true)}

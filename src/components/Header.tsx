@@ -1,4 +1,5 @@
-import { Download } from 'lucide-react';
+import { Download, Moon, Sun } from 'lucide-react';
+import type { ThemeMode } from '../utils/storage';
 
 export type ActivePage = 'workspace' | 'history';
 
@@ -8,6 +9,8 @@ interface HeaderProps {
   onDownloadMarkdown: () => void;
   canDownload: boolean;
   historyCount: number;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }
 
 const NAV_ITEMS: { id: ActivePage; label: string }[] = [
@@ -21,6 +24,8 @@ export function Header({
   onDownloadMarkdown,
   canDownload,
   historyCount,
+  theme,
+  onToggleTheme,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-sm">
@@ -67,17 +72,30 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action */}
-        <div className="shrink-0">
+        {/* Zone 3: Theme adjuster + primary export action */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onDownloadMarkdown}
             disabled={!canDownload}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#D9480F] hover:bg-[#C2410C] dark:bg-orange-600 dark:hover:bg-orange-500 disabled:opacity-45 disabled:pointer-events-none px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9480F]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#D9480F] hover:bg-[#C2410C] dark:bg-orange-600 dark:hover:bg-orange-500 disabled:opacity-45 disabled:pointer-events-none px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9480F]"
           >
             <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Download .md</span>
             <span className="sm:hidden">Export</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9480F]"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>

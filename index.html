@@ -25,6 +25,17 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('rtm_theme_v1') !== 'light') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
   </head>
   <body class="bg-[#FAFAFB] text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 antialiased selection:bg-orange-200 selection:text-slate-900 dark:selection:bg-orange-500/30 dark:selection:text-orange-100">
     <div id="root"></div>
