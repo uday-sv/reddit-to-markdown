@@ -2,108 +2,67 @@
 
 # Reddit to Markdown
 
-**Turn any Reddit thread (or multiple threads) into clean, AI-ready Markdown — 100% in your browser.**
+**Turn any Reddit thread into clean, AI-ready Markdown — right in your browser.**
 
-[![Live App](https://img.shields.io/badge/Live_App-GitHub_Pages-D9480F?style=for-the-badge&logo=githubpages&logoColor=white)](https://uday-sv.github.io/reddit-to-markdown/)
-[![Client-Side](https://img.shields.io/badge/Backend-None_(100%25_Static)-0F172A?style=for-the-badge)](https://uday-sv.github.io/reddit-to-markdown/)
-[![Stack](https://img.shields.io/badge/React_19_+_Vite_+_TypeScript-2563EB?style=for-the-badge)](./package.json)
+<br />
 
-**[Open Live App → https://uday-sv.github.io/reddit-to-markdown/](https://uday-sv.github.io/reddit-to-markdown/)**
+[![Live Demo](https://img.shields.io/badge/LIVE_DEMO-UDAY--SV.GITHUB.IO%2FREDDIT--TO--MARKDOWN-D9480F?style=for-the-badge&labelColor=555555)](https://uday-sv.github.io/reddit-to-markdown/)
+
+<br />
+
+![Zero Backend](https://img.shields.io/badge/100%25_Client--Side-1E293B?style=flat-square)
+![Dark Mode](https://img.shields.io/badge/Dark_Mode_Default-1E293B?style=flat-square)
+![GitHub Pages](https://img.shields.io/badge/Hosted_on_GitHub_Pages-1E293B?style=flat-square)
 
 </div>
 
 ---
 
-## What It Does
+## Why I Built This
 
-**Reddit to Markdown** converts public Reddit posts and comment trees into clean, readable Markdown without any backend server, login, or API key.
+When you paste a Reddit link into **ChatGPT**, **Claude**, or **Gemini**, they often can't open the page or read the comments. Copy-pasting a long Reddit thread by hand is messy, full of noise, and wastes context.
 
-Paste a regular Reddit URL, a mobile app `/s/` share link, multiple links to combine into one file, or raw Reddit `.json` — and export token-optimized Markdown ready for notes, Obsidian, ChatGPT, Gemini, or Claude.
-
----
-
-## Features
-
-| Feature | What You Get |
-| :--- | :--- |
-| **Single & Multi-Link Combine** | Convert one thread or tap **`+`** beside the URL box to combine multiple threads into one numbered Markdown file (`# Post 1:`, `# Post 2:`, separated by `########`). |
-| **Mobile `/s/` Share Link Support** | Paste links straight from the Reddit mobile app — automatically expanded client-side. |
-| **One-Click AI Handoff** | **Summarize** opens ChatGPT pre-filled with the Markdown + prompt ready to send, alongside quick **ChatGPT**, **Gemini**, and **Claude** icon buttons and an editable prompt. |
-| **Token Counter & Presets** | Switch between **Standard**, **LLM Context**, and **Archive** presets to strip bots, deleted replies, and clutter — with live token & savings estimates. |
-| **Markdown, Preview & Outline** | Inspect raw Markdown, an XSS-safe rendered preview, or a comment tree outline showing what was included or filtered out. |
-| **Dark Mode & Local History** | Defaults to dark mode with a top-right theme toggle, plus recent conversions saved privately in your browser (`localStorage`). |
-| **Paste JSON Fallback** | Works offline or for restricted/brand-new threads by pasting or uploading a `.json` export. |
+I built **Reddit to Markdown** to solve that in one step: paste a Reddit link (even a mobile app `/s/` share link), get clean, lightweight Markdown instantly, and send it straight to your favorite AI to summarize or discuss.
 
 ---
 
-## How It Works (Architecture)
+## Highlights
 
-Everything runs locally inside the user's browser:
-
-```text
-Reddit URL(s) / Mobile /s/ Link / Raw JSON
-                    │
-                    ▼
-   src/utils/redditFetcher.ts      (Expands /s/ links + fetches CORS-free JSON)
-                    │
-                    ▼
-   src/core/redditParser.ts        (Normalizes post, comments, bots, & media)
-                    │
-                    ▼
-   src/core/markdownGenerator.ts   (Filters, formats, numbers posts, counts tokens)
-                    │
-                    ▼
-   src/components/OutputWorkspace  (Markdown / Preview / Outline / Export / AI buttons)
-```
+- **Works with any Reddit link** — standard links, mobile app `/s/` share links, `old.reddit.com`, `redd.it`, or raw `.json` paste.
+- **Combine multiple posts** — tap **`+`** beside the link bar to merge multiple threads into one neatly numbered Markdown file (`# Post 1:`, `# Post 2:`, etc.).
+- **One-click AI summary** — hit **Summarize** to open ChatGPT with the Markdown and prompt ready to send, or use the quick **ChatGPT**, **Gemini**, and **Claude** buttons.
+- **Clean & token-friendly** — strips bots, deleted replies, and extra clutter with live token estimates and presets (**Standard**, **LLM Context**, **Archive**).
+- **Private & instant** — runs 100% in your browser with no backend, no login, and local conversion history.
 
 ---
 
-## Folder Map
+## Project Structure
 
-Every folder in this repo has its own simple-English `README.md` so any developer or AI assistant can quickly understand and upgrade it:
+Each folder contains a short `README.md` in simple English for anyone (or any AI) looking to explore or upgrade the repo:
 
-| Folder | Purpose | Guide |
-| :--- | :--- | :--- |
-| `src/` | App entry point, global styles, and top-level state (`App.tsx`) | [Read `src/README.md`](./src/README.md) |
-| `src/core/` | Pure, framework-free logic (URLs, JSON parser, Markdown compiler, AI links, unit tests) | [Read `src/core/README.md`](./src/core/README.md) |
-| `src/components/` | All React UI components (Header, InputBar, OptionsPanel, OutputWorkspace, Preview, History) | [Read `src/components/README.md`](./src/components/README.md) |
-| `src/utils/` | Browser helpers (CORS-free Reddit fetcher & `localStorage` persistence) | [Read `src/utils/README.md`](./src/utils/README.md) |
-| `src/data/` | Sample Reddit JSON payloads used strictly as deterministic test fixtures | [Read `src/data/README.md`](./src/data/README.md) |
-| `.github/` | Automated GitHub Actions workflow that tests, builds, and publishes to GitHub Pages | [Read `.github/README.md`](./.github/README.md) |
-| `cloudflare-worker/` | Optional self-hosted Cloudflare Worker proxy script (not required by default) | [Read `cloudflare-worker/README.md`](./cloudflare-worker/README.md) |
-| `public/` | Static files copied straight into `dist/` (`.nojekyll`, `404.html` for GitHub Pages routing, favicon) | — |
+- [`src/`](./src/README.md) — App entry point, layout, and state
+- [`src/core/`](./src/core/README.md) — URL parser, Reddit JSON parser, Markdown generator, and unit tests
+- [`src/components/`](./src/components/README.md) — UI components and XSS-safe Markdown preview
+- [`src/utils/`](./src/utils/README.md) — Client-side Reddit fetcher and browser storage
+- [`src/data/`](./src/data/README.md) — Sample payloads for unit tests
+- [`.github/`](./.github/README.md) — Automated GitHub Pages deployment workflow
+- [`cloudflare-worker/`](./cloudflare-worker/README.md) — Optional self-hosted proxy script
 
 ---
 
-## Quick Start
+## Run Locally
 
 ```bash
-npm install        # Install dependencies
-npm run dev        # Start local dev server at http://localhost:3000
-npm test           # Run all unit tests (Node test runner + tsx)
-npm run lint       # Run ESLint across the codebase
-npm run build      # Type-check and build static production bundle into dist/
+npm install
+npm run dev      # Start locally at http://localhost:3000
+npm test         # Run unit tests
+npm run build    # Build static site to dist/
 ```
 
 ---
 
-## GitHub Pages Deployment
+<div align="center">
 
-Live site: **[https://uday-sv.github.io/reddit-to-markdown/](https://uday-sv.github.io/reddit-to-markdown/)**
+Made for cleaner reading and smarter AI chats · **[uday-sv.github.io/reddit-to-markdown](https://uday-sv.github.io/reddit-to-markdown/)**
 
-This repo is pre-configured for automatic GitHub Pages publishing:
-
-1. `vite.config.ts` uses `base: './'` so all assets load cleanly on project subpaths (`/reddit-to-markdown/`) and custom domains.
-2. `public/.nojekyll` disables Jekyll and `public/404.html` safely redirects unknown routes back to the app root.
-3. `.github/workflows/deploy.yml` automatically runs `npm test`, `npm run lint`, and `npm run build`, then deploys `dist/` on every push to `main`.
-
-To enable in any fork: go to **Settings → Pages → Build and deployment → Source** and pick **GitHub Actions**.
-
----
-
-## Notes for Upgrading (Humans & AI)
-
-- **Keep it 100% static**: Do not add a backend server — everything must run in the browser on GitHub Pages.
-- **Keep pure logic in `src/core/`**: Put any new parsing, URL, formatting, or prompt logic in `src/core/` and add unit tests in `src/core/redditCore.test.ts`.
-- **Keep UI clean and accessible**: Use Tailwind CSS classes (no inline styles), preserve dark mode as the default, and avoid `window.open` / `window.alert`.
-- **Always run before pushing**: `npm test && npm run lint && npm run build`.
+</div>
