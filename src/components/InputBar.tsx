@@ -1,5 +1,15 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, ExternalLink, FileJson, Link2, Loader2, Upload, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ExternalLink,
+  FileJson,
+  Link2,
+  Loader2,
+  Plus,
+  Upload,
+  X,
+} from 'lucide-react';
+import { extractMultipleUrlsFromInput } from '../core/redditUrl';
 
 export type InputMode = 'url' | 'json';
 
@@ -7,8 +17,10 @@ interface InputBarProps {
   urlValue: string;
   onUrlChange: (value: string) => void;
   onFetchUrl: (url: string) => void;
+  onFetchMultipleUrls: (urls: string[]) => void;
   onConvertRawJson: (rawText: string) => void;
   isLoading: boolean;
+  loadingStatus?: string | null;
   error: { message: string; jsonFallbackUrl?: string; shareFallbackUrl?: string } | null;
   onClearError: () => void;
 }
@@ -17,18 +29,66 @@ export function InputBar({
   urlValue,
   onUrlChange,
   onFetchUrl,
+  onFetchMultipleUrls,
   onConvertRawJson,
   isLoading,
+  loadingStatus,
   error,
   onClearError,
 }: InputBarProps) {
   const [inputMode, setInputMode] = useState<InputMode>('url');
+  const [extraLinks, setExtraLinks] = useState<string[]>([]);
   const [rawJsonText, setRawJsonText] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const isMulti = extraLinks.length > 0;
+  const allLinks = [urlValue, ...extraLinks];
+  const filledCount = allLinks.filter((l) => l.trim().length > 0).length;
+
   const handleUrlSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onFetchUrl(urlValue);
+    if (isMulti) {
+      const cleaned = allLinks.map((l) => l.trim()).filter(Boolean);
+      onFetchMultipleUrls(cleaned);
+    } else {
+      onFetchUrl(urlValue);
+    }
+  };
+
+  const handleAddLink = () => {
+    setExtraLinks((prev) => [...prev, '']);
+    if (error) onClearError();
+  };
+
+  const handleExtraLinkChange = (index: number, value: string) => {
+    setExtraLinks((prev) => prev.map((item, i) => (i === index ? value : item)));
+    if (error) onClearError();
+  };
+
+  const handleRemoveExtraLink = (index: number) => {
+    setExtraLinks((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handlePasteMulti = (
+    target: 'primary' | number,
+    e: React.ClipboardEvent<HTMLInputElement>
+  ) => {
+    const pasted = e.clipboardData.getData('text');
+    const extracted = extractMultipleUrlsFromInput(pasted);
+    if (extracted.length > 1) {
+      e.preventDefault();
+      if (target === 'primary') {
+        onUrlChange(extracted[0]);
+        setExtraLinks((prev) => [...extracted.slice(1), ...prev.filter((x) => x.trim())]);
+      } else {
+        setExtraLinks((prev) => {
+          const next = [...prev];
+          next.splice(target, 1, ...extracted);
+          return next;
+        });
+      }
+      if (error) onClearError();
+    }
   };
 
   const handleJsonSubmit = (e: React.FormEvent) => {
@@ -100,61 +160,160 @@ export function InputBar({
             </div>
           </div>
 
-          {/* URL form */}
+          {/* URL form (single link by default; tap + icon to add multiple links) */}
           {inputMode === 'url' ? (
             <form onSubmit={handleUrlSubmit} className="space-y-2" noValidate>
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <div className="relative flex-1">
-                  <label htmlFor="reddit-url-input" className="sr-only">
-                    Reddit thread URL
-                  </label>
-                  <input
-                    id="reddit-url-input"
-                    type="text"
-                    inputMode="url"
-                    value={urlValue}
-                    onChange={(e) => {
-                      onUrlChange(e.target.value);
-                      if (error) onClearError();
-                    }}
-                    placeholder="Paste any Reddit post or mobile /s/ share link..."
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 px-3.5 py-2.5 pr-9 font-mono text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#D9480F] dark:focus:border-orange-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20"
-                  />
-                  {urlValue && (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-1 items-center gap-2 min-w-0">
+                  <div className="relative flex-1 min-w-0">
+                    <label htmlFor="reddit-url-input" className="sr-only">
+                      Reddit thread URL
+                    </label>
+                    <input
+                      id="reddit-url-input"
+                      type="text"
+                      inputMode="url"
+                      value={urlValue}
+                      onChange={(e) => {
+                        onUrlChange(e.target.value);
+                        if (error) onClearError();
+                      }}
+                      onPaste={(e) => handlePasteMulti('primary', e)}
+                      placeholder={
+                        isMulti
+                          ? 'Paste Reddit link #1...'
+                          : 'Paste any Reddit post or mobile /s/ share link...'
+                      }
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 px-3.5 py-2.5 pr-9 font-mono text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#D9480F] dark:focus:border-orange-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20"
+                    />
+                    {urlValue && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUrlChange('');
+                          onClearError();
+                        }}
+                        aria-label="Clear URL input"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Add another link icon right between URL input and Convert Thread */}
+                  <button
+                    type="button"
+                    onClick={handleAddLink}
+                    aria-label="Add another Reddit link"
+                    title="Add another link to combine"
+                    className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {!isMulti && (
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 disabled:opacity-60 px-5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9480F]"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        {loadingStatus || 'Converting…'}
+                      </>
+                    ) : (
+                      <>
+                        Convert Thread
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {/* Extra link rows appear cleanly only when user adds more links */}
+              {isMulti && (
+                <div className="space-y-2">
+                  {extraLinks.map((link, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <div className="relative flex-1 min-w-0">
+                        <label htmlFor={`reddit-extra-url-${idx}`} className="sr-only">
+                          Reddit thread URL {idx + 2}
+                        </label>
+                        <input
+                          id={`reddit-extra-url-${idx}`}
+                          type="text"
+                          inputMode="url"
+                          value={link}
+                          onChange={(e) => handleExtraLinkChange(idx, e.target.value)}
+                          onPaste={(e) => handlePasteMulti(idx, e)}
+                          placeholder={`Paste Reddit link #${idx + 2}...`}
+                          autoComplete="off"
+                          spellCheck={false}
+                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900 px-3.5 py-2 pr-9 font-mono text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#D9480F] dark:focus:border-orange-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-[#D9480F]/20"
+                        />
+                        {link && (
+                          <button
+                            type="button"
+                            onClick={() => handleExtraLinkChange(idx, '')}
+                            aria-label={`Clear link ${idx + 2}`}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveExtraLink(idx)}
+                        aria-label={`Remove link ${idx + 2}`}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
                     <button
                       type="button"
                       onClick={() => {
-                        onUrlChange('');
+                        setExtraLinks([]);
                         onClearError();
                       }}
-                      aria-label="Clear URL input"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 px-1 py-1"
                     >
-                      <X className="h-4 w-4" aria-hidden="true" />
+                      Back to single link
                     </button>
-                  )}
-                </div>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 disabled:opacity-60 px-5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9480F]"
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Converting…
-                    </>
-                  ) : (
-                    <>
-                      Convert Thread
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
-              </div>
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 disabled:opacity-60 px-5 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9480F]"
+                    >
+                      {isLoading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          {loadingStatus || 'Combining…'}
+                        </>
+                      ) : (
+                        <>
+                          {filledCount > 1
+                            ? `Combine ${filledCount} Threads`
+                            : 'Convert Thread'}
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Supports reddit.com links, mobile app /s/ share links, old.reddit.com, and redd.it URLs.

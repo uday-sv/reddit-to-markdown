@@ -220,3 +220,49 @@ test('buildAiSummaryPrompt appends summary instruction below Reddit Markdown and
   assert.ok(longChatGpt.href.length <= 12_100);
   assert.match(decodeURIComponent(longChatGpt.href), /Summarize the above Reddit post/);
 });
+
+test('extractMultipleUrlsFromInput parses multiple Reddit links and deduplicates cleanly', async () => {
+  const { extractMultipleUrlsFromInput } = await import('./redditUrl');
+
+  const pasted = `
+    Check this out: https://www.reddit.com/r/LLMDevs/s/WobfxFyKGL
+    https://www.reddit.com/r/LocalLLaMA/comments/1abc23/kv_cache/
+    reddit.com/r/webdev/comments/9xyz88/css_grid/
+    https://www.reddit.com/r/LLMDevs/s/WobfxFyKGL
+  `;
+
+  const urls = extractMultipleUrlsFromInput(pasted);
+  assert.equal(urls.length, 3);
+  assert.equal(urls[0], 'https://www.reddit.com/r/LLMDevs/s/WobfxFyKGL');
+  assert.equal(urls[1], 'https://www.reddit.com/r/LocalLLaMA/comments/1abc23/kv_cache/');
+  assert.equal(urls[2], 'reddit.com/r/webdev/comments/9xyz88/css_grid/');
+});
+
+test('generateCombinedMarkdown merges multiple threads cleanly and matches single-thread output for 1 thread', async () => {
+  const { DEFAULT_OPTIONS, generateCombinedMarkdown } = await import('./markdownGenerator');
+
+  const t1 = parseRedditJson(SAMPLE_THREADS[0].rawPayload, 'sample');
+  const t2 = parseRedditJson(SAMPLE_THREADS[1].rawPayload, 'sample');
+
+  const singleDirect = generateMarkdown(t1, DEFAULT_OPTIONS);
+  const singleViaCombined = generateCombinedMarkdown([t1], DEFAULT_OPTIONS);
+  assert.equal(singleViaCombined.markdown, singleDirect.markdown);
+  assert.equal(singleViaCombined.filename, singleDirect.filename);
+
+  const merged = generateCombinedMarkdown([t1, t2], {
+    ...DEFAULT_OPTIONS,
+    includeFrontmatter: true,
+  });
+
+  assert.equal(merged.filename, 'reddit-combined-2-threads.md');
+  assert.match(merged.markdown, /^---\ntitle: "Combined Reddit Threads \(2\)"/);
+  assert.ok(merged.markdown.includes(`# Post 1: ${t1.post.title}`));
+  assert.ok(merged.markdown.includes(`# Post 2: ${t2.post.title}`));
+  assert.ok(merged.markdown.includes('\n\n########################################\n\n'));
+  assert.ok(!singleDirect.markdown.includes('Post 1:'));
+  assert.equal(
+    merged.metrics.totalComments,
+    t1.totalParsedComments + t2.totalParsedComments
+  );
+  assert.ok(merged.metrics.tokens > singleDirect.metrics.tokens);
+});

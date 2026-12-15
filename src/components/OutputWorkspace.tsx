@@ -18,12 +18,13 @@ import {
   type AiProviderId,
 } from '../core/aiPrompt';
 import type { ConversionResult, ParsedRedditThread, RedditComment } from '../core/types';
+import { AiProviderLogo } from './AiLogos';
 import { SafeMarkdownPreview } from './SafeMarkdownPreview';
 
 type OutputTab = 'markdown' | 'preview' | 'outline';
 
 interface OutputWorkspaceProps {
-  thread: ParsedRedditThread | null;
+  threads: ParsedRedditThread[];
   result: ConversionResult | null;
   isLoading: boolean;
   onDownloadMarkdown: () => void;
@@ -58,11 +59,13 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 function OutlineNode({
   comment,
   includedIds,
+  idPrefix = '',
 }: {
   comment: RedditComment;
   includedIds: Set<string>;
+  idPrefix?: string;
 }) {
-  const included = includedIds.has(comment.id);
+  const included = includedIds.has(idPrefix ? `${idPrefix}${comment.id}` : comment.id);
   const indent = INDENT_CLASSES[Math.min(comment.depth, INDENT_CLASSES.length - 1)];
 
   return (
@@ -105,7 +108,12 @@ function OutlineNode({
       {comment.replies.length > 0 && (
         <div>
           {comment.replies.map((reply) => (
-            <OutlineNode key={reply.id} comment={reply} includedIds={includedIds} />
+            <OutlineNode
+              key={reply.id}
+              comment={reply}
+              includedIds={includedIds}
+              idPrefix={idPrefix}
+            />
           ))}
         </div>
       )}
@@ -114,7 +122,7 @@ function OutlineNode({
 }
 
 export function OutputWorkspace({
-  thread,
+  threads,
   result,
   isLoading,
   onDownloadMarkdown,
@@ -179,7 +187,9 @@ export function OutputWorkspace({
     );
   }
 
-  if (!thread || !result) {
+  const primaryThread = threads[0] ?? null;
+
+  if (!primaryThread || !result) {
     return (
       <section
         aria-label="Empty workspace"
@@ -210,8 +220,10 @@ export function OutputWorkspace({
     );
   }
 
-  const { post } = thread;
+  const isCombined = threads.length > 1;
+  const { post } = primaryThread;
   const { metrics } = result;
+  const uniqueSubreddits = Array.from(new Set(threads.map((t) => t.post.subreddit)));
 
   return (
     <section
@@ -219,29 +231,60 @@ export function OutputWorkspace({
       className="flex min-w-0 flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]"
     >
       {/* Compact thread summary + single-flow metadata & inline tabular metrics */}
-      <div className="border-b border-slate-200 dark:border-slate-800 px-4 sm:px-5 py-3 space-y-2">
-        <h1 className="font-display text-base sm:text-lg font-bold leading-snug text-slate-950 dark:text-white">
-          {post.title}
-        </h1>
+      <div
+        className={`border-b border-slate-200 dark:border-slate-800 px-4 sm:px-5 ${
+          isCombined ? 'py-2 space-y-1.5' : 'py-3 space-y-2'
+        }`}
+      >
+        {isCombined ? (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h1 className="font-display text-sm sm:text-[15px] font-bold leading-tight text-slate-950 dark:text-white">
+                {threads.length} Posts Combined
+              </h1>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {uniqueSubreddits.join(' · ')}
+              </span>
+            </div>
+            <ol className="space-y-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+              {threads.map((item, idx) => (
+                <li key={`${item.post.id}-${idx}`} className="truncate">
+                  <span className="font-mono font-semibold text-slate-500 dark:text-slate-300 mr-1.5">
+                    {idx + 1}.
+                  </span>
+                  {item.post.title}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : (
+          <>
+            <h1 className="font-display text-base sm:text-lg font-bold leading-snug text-slate-950 dark:text-white">
+              {post.title}
+            </h1>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-          <span className="font-medium text-slate-700 dark:text-slate-300">{post.subreddit}</span>
-          <span aria-hidden="true">·</span>
-          <span>u/{post.author}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">{post.score.toLocaleString()} pts</span>
-          {post.flair && (
-            <>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-medium text-slate-700 dark:text-slate-300">{post.subreddit}</span>
               <span aria-hidden="true">·</span>
-              <span>{post.flair}</span>
-            </>
-          )}
-        </div>
+              <span>u/{post.author}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">{post.score.toLocaleString()} pts</span>
+              {post.flair && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{post.flair}</span>
+                </>
+              )}
+            </div>
+          </>
+        )}
 
         {/* Compact inline metrics strip */}
         <dl
           data-testid="metrics-strip"
-          className="flex flex-wrap items-center gap-x-3 sm:gap-x-2.5 gap-y-1 border-t border-slate-100 dark:border-slate-800/80 pt-2 text-xs"
+          className={`flex flex-wrap items-center gap-x-3 sm:gap-x-2.5 gap-y-1 border-t border-slate-100 dark:border-slate-800/80 text-xs ${
+            isCombined ? 'pt-1.5' : 'pt-2'
+          }`}
         >
           <div className="inline-flex items-baseline gap-1.5">
             <dt className="text-slate-500 dark:text-slate-400">Tokens</dt>
@@ -313,13 +356,14 @@ export function OutputWorkspace({
                 href={target.href}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`Open in ${target.label}`}
+                title={target.label}
                 onClick={() =>
                   handleAiLaunch(target.label, target.prefilledInUrl, target.wasTruncated)
                 }
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-slate-800 dark:text-slate-100 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 hover:scale-105 transition-all shrink-0"
               >
-                {target.label}
-                <ArrowUpRight className="hidden sm:inline-block h-3 w-3 text-slate-400 shrink-0" aria-hidden="true" />
+                <AiProviderLogo provider={target.id} className="h-4 w-4" />
               </a>
             ))}
           </div>
@@ -481,13 +525,38 @@ export function OutputWorkspace({
         )}
 
         {activeTab === 'outline' && (
-          <div data-testid="outline-output" className="space-y-1">
-            {thread.comments.length === 0 ? (
+          <div data-testid="outline-output" className="space-y-4">
+            {isCombined ? (
+              threads.map((item, idx) => (
+                <div key={`${item.post.id}-${idx}`} className="space-y-1">
+                  <div className="border-b border-slate-200 dark:border-slate-800 pb-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {idx + 1}. {item.post.title}{' '}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      ({item.post.subreddit})
+                    </span>
+                  </div>
+                  {item.comments.length === 0 ? (
+                    <p className="py-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      No parsed comments in this thread.
+                    </p>
+                  ) : (
+                    item.comments.map((comment) => (
+                      <OutlineNode
+                        key={comment.id}
+                        comment={comment}
+                        includedIds={result.includedCommentIds}
+                        idPrefix={`${item.post.id}:`}
+                      />
+                    ))
+                  )}
+                </div>
+              ))
+            ) : primaryThread.comments.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 This post has no parsed comments.
               </p>
             ) : (
-              thread.comments.map((comment) => (
+              primaryThread.comments.map((comment) => (
                 <OutlineNode
                   key={comment.id}
                   comment={comment}

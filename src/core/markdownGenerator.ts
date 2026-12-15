@@ -281,7 +281,8 @@ function renderCommentNodes(
 
 function compileMarkdownBody(
   thread: ParsedRedditThread,
-  options: ConversionOptions
+  options: ConversionOptions,
+  postNumber?: number
 ): { markdown: string; includedCommentIds: Set<string> } {
   const { post } = thread;
   const includedCommentIds = new Set<string>();
@@ -321,7 +322,7 @@ function compileMarkdownBody(
     lines.push('');
   }
 
-  lines.push(`# ${post.title}`);
+  lines.push(postNumber ? `# Post ${postNumber}: ${post.title}` : `# ${post.title}`);
   lines.push('');
 
   if (options.includePostMeta) {
@@ -436,6 +437,100 @@ export function generateMarkdown(
       includedComments: includedCommentIds.size,
       totalComments: thread.totalParsedComments,
       filteredOutComments: Math.max(0, thread.totalParsedComments - includedCommentIds.size),
+      durationMs,
+    },
+  };
+}
+
+/**
+ * Compiles one or more parsed Reddit threads into a single Markdown document.
+ * When given a single thread, delegates directly to generateMarkdown for identical output.
+ */
+export function generateCombinedMarkdown(
+  threads: ParsedRedditThread[],
+  options: ConversionOptions
+): ConversionResult {
+  if (threads.length === 1) {
+    return generateMarkdown(threads[0], options);
+  }
+
+  const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const perThreadOptions: ConversionOptions = options.includeFrontmatter
+    ? { ...options, includeFrontmatter: false }
+    : options;
+
+  const sections: string[] = [];
+  const baselineSections: string[] = [];
+  const combinedIncludedIds = new Set<string>();
+  let totalComments = 0;
+
+  for (let idx = 0; idx < threads.length; idx += 1) {
+    const thread = threads[idx];
+    const postNumber = idx + 1;
+    const compiled = compileMarkdownBody(thread, perThreadOptions, postNumber);
+    const baseline = compileMarkdownBody(
+      thread,
+      {
+        ...PRESET_OPTIONS.archive,
+        includeFrontmatter: false,
+      },
+      postNumber
+    );
+
+    sections.push(compiled.markdown.trim());
+    baselineSections.push(baseline.markdown.trim());
+    totalComments += thread.totalParsedComments;
+
+    for (const commentId of compiled.includedCommentIds) {
+      combinedIncludedIds.add(`${thread.post.id}:${commentId}`);
+    }
+  }
+
+  const headerLines: string[] = [];
+  if (options.includeFrontmatter) {
+    headerLines.push('---');
+    headerLines.push(`title: ${escapeYamlString(`Combined Reddit Threads (${threads.length})`)}`);
+    headerLines.push(`threads_combined: ${threads.length}`);
+    headerLines.push(
+      `subreddits: [${Array.from(new Set(threads.map((t) => escapeYamlString(t.post.subreddit)))).join(', ')}]`
+    );
+    headerLines.push(`comments_exported: ${combinedIncludedIds.size}`);
+    headerLines.push('---');
+    headerLines.push('');
+  }
+
+  const postDivider = '########################################';
+  const joinedSections = sections.join(`\n\n${postDivider}\n\n`);
+  const markdown = `${headerLines.join('\n')}${joinedSections}`.trimEnd().concat('\n');
+  const baselineMarkdown = baselineSections
+    .join(`\n\n${postDivider}\n\n`)
+    .trimEnd()
+    .concat('\n');
+
+  const tokens = estimateTokens(markdown);
+  const rawTokens = Math.max(tokens, estimateTokens(baselineMarkdown));
+  const tokenSavingsPct =
+    rawTokens > 0 ? Math.max(0, Math.round(((rawTokens - tokens) / rawTokens) * 100)) : 0;
+
+  const words = markdown.trim() ? markdown.trim().split(/\s+/).length : 0;
+  const chars = markdown.length;
+
+  const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const durationMs = Math.max(0.1, Math.round((end - start) * 10) / 10);
+
+  return {
+    markdown,
+    filename: `reddit-combined-${threads.length}-threads.md`,
+    includedCommentIds: combinedIncludedIds,
+    metrics: {
+      tokens,
+      rawTokens,
+      tokenSavingsPct,
+      words,
+      chars,
+      includedComments: combinedIncludedIds.size,
+      totalComments,
+      filteredOutComments: Math.max(0, totalComments - combinedIncludedIds.size),
       durationMs,
     },
   };

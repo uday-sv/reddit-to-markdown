@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { DEFAULT_OPTIONS, generateMarkdown } from './core/markdownGenerator';
+import {
+  DEFAULT_OPTIONS,
+  generateCombinedMarkdown,
+  generateMarkdown,
+} from './core/markdownGenerator';
 import { parseRedditJson } from './core/redditParser';
 import type { ConversionOptions, HistoryItem, ParsedRedditThread } from './core/types';
 import { fetchRedditThread } from './utils/redditFetcher';
@@ -39,9 +43,10 @@ export function App() {
 
   const [urlInput, setUrlInput] = useState('');
   const [rawPayload, setRawPayload] = useState<unknown>(null);
-  const [thread, setThread] = useState<ParsedRedditThread | null>(null);
+  const [threads, setThreads] = useState<ParsedRedditThread[]>([]);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
   const [error, setError] = useState<{
     message: string;
     jsonFallbackUrl?: string;
@@ -66,11 +71,11 @@ export function App() {
     saveOptions(options);
   }, [options]);
 
-  // Recompute Markdown reactively whenever thread or options change
+  // Recompute Markdown reactively whenever threads or options change
   const conversionResult = useMemo(() => {
-    if (!thread) return null;
-    return generateMarkdown(thread, options);
-  }, [thread, options]);
+    if (threads.length === 0) return null;
+    return generateCombinedMarkdown(threads, options);
+  }, [threads, options]);
 
   const recordHistory = (
     parsedThread: ParsedRedditThread,
@@ -106,6 +111,7 @@ export function App() {
 
     setError(null);
     setIsLoading(true);
+    setLoadingStatus(null);
 
     try {
       const { rawPayload: fetched } = await fetchRedditThread(rawUrl, {
@@ -114,7 +120,7 @@ export function App() {
       const parsed = parseRedditJson(fetched, 'url');
       const compiled = generateMarkdown(parsed, options);
       setRawPayload(fetched);
-      setThread(parsed);
+      setThreads([parsed]);
       recordHistory(parsed, fetched, compiled.metrics.tokens);
     } catch (err) {
       if (err instanceof Error && err.message === 'Request cancelled.') return;
@@ -126,6 +132,75 @@ export function App() {
       });
     } finally {
       setIsLoading(false);
+      setLoadingStatus(null);
+    }
+  };
+
+  const handleFetchMultipleUrls = async (rawUrls: string[]) => {
+    const uniqueUrls = Array.from(
+      new Set(rawUrls.map((u) => u.trim()).filter(Boolean))
+    );
+
+    if (uniqueUrls.length === 0) {
+      setError({ message: 'Add at least one Reddit link to combine.' });
+      return;
+    }
+
+    if (uniqueUrls.length === 1) {
+      await handleFetchUrl(uniqueUrls[0]);
+      return;
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setError(null);
+    setIsLoading(true);
+
+    const parsedBatch: ParsedRedditThread[] = [];
+    const payloadBatch: unknown[] = [];
+    const failedUrls: string[] = [];
+
+    try {
+      for (let i = 0; i < uniqueUrls.length; i += 1) {
+        if (controller.signal.aborted) return;
+        setLoadingStatus(`Fetching ${i + 1} of ${uniqueUrls.length}…`);
+
+        try {
+          const { rawPayload: fetched } = await fetchRedditThread(uniqueUrls[i], {
+            signal: controller.signal,
+          });
+          const parsed = parseRedditJson(fetched, 'url');
+          const singleCompiled = generateMarkdown(parsed, options);
+          parsedBatch.push(parsed);
+          payloadBatch.push(fetched);
+          recordHistory(parsed, fetched, singleCompiled.metrics.tokens);
+        } catch (err) {
+          if (err instanceof Error && err.message === 'Request cancelled.') return;
+          failedUrls.push(`#${i + 1}`);
+        }
+      }
+
+      if (parsedBatch.length === 0) {
+        setError({
+          message:
+            'None of those Reddit links could be fetched right now. Check the URLs or try Paste JSON for restricted posts.',
+        });
+        return;
+      }
+
+      setRawPayload(payloadBatch);
+      setThreads(parsedBatch);
+
+      if (failedUrls.length > 0) {
+        setError({
+          message: `Combined ${parsedBatch.length} of ${uniqueUrls.length} threads. Link ${failedUrls.join(', ')} could not be fetched.`,
+        });
+      }
+    } finally {
+      setIsLoading(false);
+      setLoadingStatus(null);
     }
   };
 
@@ -142,7 +217,7 @@ export function App() {
       const parsedThread = parseRedditJson(parsedJson, 'json');
       const compiled = generateMarkdown(parsedThread, options);
       setRawPayload(parsedJson);
-      setThread(parsedThread);
+      setThreads([parsedThread]);
       recordHistory(parsedThread, parsedJson, compiled.metrics.tokens);
     } catch (err) {
       setError({
@@ -164,19 +239,23 @@ export function App() {
   };
 
   const handleDownloadJson = () => {
-    if (!thread || !conversionResult) return;
+    if (threads.length === 0 || !conversionResult) return;
     const jsonName = conversionResult.filename.replace(/\.md$/, '.json');
+    const payload =
+      threads.length === 1
+        ? {
+            post: threads[0].post,
+            comments: threads[0].comments,
+            metrics: conversionResult.metrics,
+            rawPayloadAvailable: Boolean(rawPayload),
+          }
+        : {
+            threads: threads.map((t) => ({ post: t.post, comments: t.comments })),
+            metrics: conversionResult.metrics,
+            rawPayloadAvailable: Boolean(rawPayload),
+          };
     triggerDownload(
-      JSON.stringify(
-        {
-          post: thread.post,
-          comments: thread.comments,
-          metrics: conversionResult.metrics,
-          rawPayloadAvailable: Boolean(rawPayload),
-        },
-        null,
-        2
-      ),
+      JSON.stringify(payload, null, 2),
       jsonName,
       'application/json;charset=utf-8'
     );
@@ -186,7 +265,7 @@ export function App() {
     try {
       const parsed = parseRedditJson(item.rawPayload, item.source);
       setRawPayload(item.rawPayload);
-      setThread(parsed);
+      setThreads([parsed]);
       setError(null);
       setActivePage('workspace');
     } catch {
@@ -226,8 +305,10 @@ export function App() {
               urlValue={urlInput}
               onUrlChange={setUrlInput}
               onFetchUrl={handleFetchUrl}
+              onFetchMultipleUrls={handleFetchMultipleUrls}
               onConvertRawJson={handleConvertRawJson}
               isLoading={isLoading}
+              loadingStatus={loadingStatus}
               error={error}
               onClearError={() => setError(null)}
             />
@@ -245,7 +326,7 @@ export function App() {
 
                 {/* Main output workspace */}
                 <OutputWorkspace
-                  thread={thread}
+                  threads={threads}
                   result={conversionResult}
                   isLoading={isLoading}
                   onDownloadMarkdown={handleDownloadMarkdown}

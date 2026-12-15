@@ -156,6 +156,18 @@ export function SafeMarkdownPreview({ markdown }: SafeMarkdownPreviewProps) {
       continue;
     }
 
+    // Multi-post hash separator line (########)
+    if (/^#{7,}$/.test(trimmed)) {
+      blocks.push(
+        <hr
+          key={blockKey++}
+          className="my-6 border-t-2 border-dashed border-slate-300 dark:border-slate-700"
+        />
+      );
+      i += 1;
+      continue;
+    }
+
     // Horizontal rule
     if (/^---+$/.test(trimmed)) {
       blocks.push(<hr key={blockKey++} className="my-6 border-slate-200 dark:border-slate-800" />);

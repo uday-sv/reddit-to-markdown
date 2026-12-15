@@ -68,6 +68,52 @@ export function extractUrlFromInput(rawInput: string): string {
 }
 
 /**
+ * Extracts multiple Reddit URLs from pasted multi-line or share-sheet text, deduplicating in order.
+ */
+export function extractMultipleUrlsFromInput(rawInput: string): string[] {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return [];
+
+  const found: string[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (candidate: string) => {
+    const cleaned = candidate.replace(/[),.;!?]+$/, '').trim();
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      found.push(cleaned);
+    }
+  };
+
+  // First pull all explicit http(s) URLs in order
+  const explicitMatches = trimmed.match(/https?:\/\/[^\s"'<>]+/gi);
+  if (explicitMatches && explicitMatches.length > 0) {
+    for (const match of explicitMatches) {
+      pushUnique(match);
+    }
+  }
+
+  // Also inspect line-by-line for bare reddit.com / redd.it URLs without protocol
+  for (const line of trimmed.split(/\r?\n/)) {
+    const lineTrimmed = line.trim();
+    if (!lineTrimmed) continue;
+    if (/https?:\/\//i.test(lineTrimmed)) continue;
+    const bareMatches = lineTrimmed.match(
+      /(?:(?:www|old|new|np|m|sh)\.)?(?:reddit\.com|redd\.it)\/[^\s"'<>]+/gi
+    );
+    if (bareMatches) {
+      for (const match of bareMatches) {
+        pushUnique(match);
+      }
+    }
+  }
+
+  return found;
+}
+
+/**
  * Validates and normalizes any Reddit post URL or mobile /s/ share link into canonical endpoints.
  */
 export function parseRedditUrl(rawInput: string): ParsedRedditUrlResult {
